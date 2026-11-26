@@ -5,6 +5,10 @@ other repositories depend on"); releases are tagged.
 
 ## Not yet released
 
+- `panel_lighting` (the faceplate controller's six lighting levels) and,
+  on the 193, `car_lighting` / `car_lighting_levels`: the levels made
+  from the car's dimming message (CAN 0x635) as the stock software
+  makes them.  From the emulator; not yet seen on a unit.
 - `src/hw193.c`: `sdhi_write` (one sector, CMD24) and `sdhi_card_get` /
   `sdhi_card_set` (a card in each slot, switched between without
   starting either again): for rnse-sdbridge's viewer, which writes a log

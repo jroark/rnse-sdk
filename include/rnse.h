@@ -98,6 +98,12 @@ extern void (*panel_frame_hook)(int type, const u8 *data, int n);
  * already did panel_init; the screen stays lit). */
 void panel_attach(void);
 void panel_poll(void);
+/* The lighting: the six levels of the controller's command 0x06, sent
+ * when the line is free (and again after the settings whenever the
+ * controller starts anew).  The stock software of the 193 makes them
+ * from the car's dimming message, CAN 0x635 (car_lighting does the
+ * same); which level is which light is not established. */
+void panel_lighting(const u16 level[6]);
 /* The controller has started and taken its settings. */
 int panel_online(void);
 /* Is this key down?  KEY_* below. */
@@ -536,6 +542,14 @@ int car_wheel_next(void);
 #define CAR_KEY_IN 1
 #define CAR_IGNITION 2
 int car_ignition(void);
+/* The lighting as the car asks for it (the 193): with car_lighting set,
+ * every change of the dimming message (0x635: byte 0 the displays'
+ * level, byte 1 the switches', each 0..100) sets the faceplate
+ * controller's six levels as the stock software does (panel_lighting).
+ * car_lighting_levels is that software's arithmetic.  Read off the
+ * emulator; not yet seen on a unit. */
+extern int car_lighting;
+void car_lighting_levels(int dim, int keys, u16 level[6]);
 /* The radio's two lines of eight characters in the instrument
  * cluster, sent once a second while the ignition message comes (so
  * that a unit alone on a bench does not wait on frames nobody
