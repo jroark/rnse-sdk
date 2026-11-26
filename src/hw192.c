@@ -529,4 +529,7 @@ int sdhi_start(int slot) { (void)slot; return -1; }
 int sdhi_read(u32 sector, void *buf) { (void)sector; (void)buf; return -1; }
 int sdhi_read_multi(u32 sector, u32 count, void *buf) { (void)sector; (void)count; (void)buf; return -1; }
 int sdhi_write_multi(u32 sector, u32 count, const void *buf) { (void)sector; (void)count; (void)buf; return -1; }
+int sdhi_write(u32 sector, const void *buf) { (void)sector; (void)buf; return -1; }
+void sdhi_card_get(struct sdhi_card *c) { c->slot = -1; c->ccs = 0; c->rca = 0; }
+void sdhi_card_set(const struct sdhi_card *c) { (void)c; }
 u16 sdhi_fast_clock;

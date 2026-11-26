@@ -258,6 +258,21 @@ int sdhi_read_multi(u32 sector, u32 count, void *buf);
  * write-protect switch is not looked at (bit 7 of 0xff90a01c, set when
  * it is off, if the slot has it wired).  Not yet tried on a unit. */
 int sdhi_write_multi(u32 sector, u32 count, const void *buf);
+/* One sector with CMD24 (no block count, no CMD12), results as
+ * sdhi_write_multi's.  Not yet tried on a unit. */
+int sdhi_write(u32 sector, const void *buf);
+/* Two cards at once, one in each slot: each started in turn (sdhi_start
+ * or sd_init, which leave the other slot's card as it is), and what the
+ * host knows of it kept with sdhi_card_get; sdhi_card_set then switches
+ * to a card kept so without starting it again (some 50 ms, sd_idle
+ * called meanwhile).  A slot of -1: no card.  When the first command
+ * after a switch fails, start the card again.  Nothing on the 192. */
+struct sdhi_card {
+    int slot, ccs;
+    u32 rca;
+};
+void sdhi_card_get(struct sdhi_card *c);
+void sdhi_card_set(const struct sdhi_card *c);
 /* The clock divider after the start (0, the default, the stock
  * software's and the fastest; 1 half that); for the next sdhi_start. */
 extern u16 sdhi_fast_clock;
