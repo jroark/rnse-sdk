@@ -106,6 +106,10 @@ void panel_poll(void);
 void panel_lighting(const u16 level[6]);
 /* The controller has started and taken its settings. */
 int panel_online(void);
+/* Overruns of the faceplate's serial port seen (bytes came in faster
+ * than they were taken), each one cleared so that the port goes on
+ * receiving (the 193; 0 elsewhere). */
+extern u32 panel_overruns;
 /* Is this key down?  KEY_* below. */
 int panel_key(int key);
 /* Has this key gone down since the last time this said so?  A press

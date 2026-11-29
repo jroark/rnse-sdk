@@ -14,6 +14,7 @@
 #define ACK_AND_FRAME 0x16
 #define ERROR 0x18
 
+u32 panel_overruns;
 static u8 rx[24];
 static int rx_len;
 static u32 rx_time;

@@ -267,6 +267,15 @@ void panel_port_init(void)
 int panel_getc(void)
 {
     u16 status = REG16(SCIF_FP + 0x10);
+    /* An overrun (the line status register's bit 0) is not among the
+     * FIFO's flags and stays set until it is written 0; while it is set
+     * the port takes nothing more, and the faceplate's keys, knobs and
+     * display key were gone for good on the bench 193 when the viewer
+     * was busy decoding (2026-11-28).  Cleared, and counted. */
+    if (REG16(SCIF_FP + 0x24) & 1) {
+        REG16(SCIF_FP + 0x24) = 0;
+        panel_overruns++;
+    }
     if (status & 0x0003) {
         int c = REG8(SCIF_FP + 0x14);
         /* Flags are cleared by writing zeroes to them after reading. */
