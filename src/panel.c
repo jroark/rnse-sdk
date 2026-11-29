@@ -14,6 +14,7 @@
 #define ACK_AND_FRAME 0x16
 #define ERROR 0x18
 
+u32 panel_overruns;
 static u8 rx[24];
 static int rx_len;
 static u32 rx_time;
@@ -42,9 +43,16 @@ static void send_frame(u8 cmd, const u8 *data, int n)
     busy_time = millis();
 }
 
+/* The lighting's levels as a program wants them (panel_lighting): a
+ * frame of command 0x06 kept here, sent once the settings are out and
+ * again after them whenever the controller starts anew. */
+static u8 light[14];
+static int light_set, light_due, light_out;
+
 static void send_setting(void)
 {
-    send_frame(setting[0], setting + 2, setting[1]);
+    const u8 *f = light_out ? light : setting;
+    send_frame(f[0], f + 2, f[1]);
     waiting = 1;
     sent_time = millis();
 }
@@ -55,7 +63,22 @@ static void acknowledged(void)
         return;
     waiting = 0;
     attempts = 0;
-    setting += 2 + setting[1];
+    if (light_out)
+        light_out = 0;
+    else
+        setting += 2 + setting[1];
+}
+
+void panel_lighting(const u16 level[6])
+{
+    int i;
+    light[0] = 0x06;
+    light[1] = 12;
+    for (i = 0; i < 6; i++) {
+        light[2 + 2 * i] = (u8)(level[i] >> 8);
+        light[3 + 2 * i] = (u8)level[i];
+    }
+    light_set = light_due = 1;
 }
 
 /* Every message from the controller, before it is looked at: its type,
@@ -74,6 +97,8 @@ static void frame(void)
         setting = panel_settings;
         waiting = 0;
         attempts = 0;
+        light_out = 0;
+        light_due = light_set;
         for (i = 0; i < 6; i++)
             keys[i] = 0;
         break;
@@ -103,6 +128,8 @@ void panel_init(void)
     rx_len = 0;
     started = 0;
     waiting = 0;
+    light_out = 0;
+    light_due = light_set;
     setting = panel_settings;
     panel_port_init();
 }
@@ -176,6 +203,10 @@ void panel_poll(void)
     } else if (setting[1] && now - busy_time >= 20) {
         /* One frame at a time, with a pause after anything else on the
          * line: the stock software leaves 10 ms and more. */
+        send_setting();
+    } else if (!setting[1] && light_due && now - busy_time >= 20) {
+        light_due = 0;
+        light_out = 1;
         send_setting();
     }
 }
