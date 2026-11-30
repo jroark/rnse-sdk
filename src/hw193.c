@@ -267,6 +267,15 @@ void panel_port_init(void)
 int panel_getc(void)
 {
     u16 status = REG16(SCIF_FP + 0x10);
+    /* An overrun (the line status register's bit 0) is not among the
+     * FIFO's flags and stays set until it is written 0; while it is set
+     * the port takes nothing more, and the faceplate's keys, knobs and
+     * display key were gone for good on the bench 193 when the viewer
+     * was busy decoding (2026-11-28).  Cleared, and counted. */
+    if (REG16(SCIF_FP + 0x24) & 1) {
+        REG16(SCIF_FP + 0x24) = 0;
+        panel_overruns++;
+    }
     if (status & 0x0003) {
         int c = REG8(SCIF_FP + 0x14);
         /* Flags are cleared by writing zeroes to them after reading. */
@@ -1031,6 +1040,71 @@ int sdhi_write_multi(u32 sector, u32 count, const void *buf)
         if (millis() - start > 1000)
             return -5;
     }
+}
+
+/* One sector with CMD24, no block count and no CMD12: the plainest
+ * write there is, for when sdhi_write_multi's does not do on a card.
+ * Results as sdhi_write_multi's.  On the emulator only so far. */
+int sdhi_write(u32 sector, const void *buf)
+{
+    const u8 *in = buf;
+    u32 status = 0, start;
+    int i, r;
+    if (sdhi_slot < 0)
+        return -1;
+    REG16(SD_SIZE) = 512;
+    REG16(SDHI + 0x08) = 0;
+    if (sdhi_command(0x0018, sdhi_ccs ? sector : sector << 9, &status) || (status & 0xfdf90000)) /* CMD24 */
+        return -2;
+    r = sdhi_wait(SD_INFO2, INFO2_WRITE, INFO2_ERRORS, 500);
+    if (r)
+        return -0x100;
+    REG16(SD_INFO2) = (u16)~INFO2_WRITE;
+    for (i = 0; i < 256; i++)
+        REG16(SD_DATA) = (u16)(in[2 * i] << 8 | in[2 * i + 1]);
+    r = sdhi_wait(SD_INFO1, INFO1_ACCESS, INFO2_ERRORS, 1000);
+    REG16(SD_INFO1) = (u16)~INFO1_ACCESS;
+    if (r)
+        return -4;
+    start = millis();
+    for (;;) {
+        if (sdhi_command(0x000d, sdhi_rca, &status) == 0 /* CMD13 */
+            && (status & 0x100) && ((status >> 9) & 15) == 4)
+            return 0;
+        if (millis() - start > 1000)
+            return -5;
+    }
+}
+
+/* Two cards started one after the other (sdhi_start resets the host and
+ * the card of the slot it selects, not the other slot's, which stays as
+ * it was started): sdhi_card_get keeps what the host must know of the
+ * card it reads now, sdhi_card_set goes back to a card kept so, the
+ * slot's switch waited for and nothing sent.  Whether a card keeps its
+ * state while the other slot is selected is not established on a unit:
+ * a caller whose next command fails starts the card again. */
+void sdhi_card_get(struct sdhi_card *c)
+{
+    c->slot = sdhi_slot;
+    c->ccs = sdhi_ccs;
+    c->rca = sdhi_rca;
+}
+
+void sdhi_card_set(const struct sdhi_card *c)
+{
+    sdhi_slot = -1;
+    if (c->slot < 0)
+        return;
+    REG16(SD_CLK) = 0;
+    REG16(SD_SELECT) = (u16)(c->slot & 1);
+    sdhi_delay(50);
+    REG16(SD_INFO1) = (u16)~(INFO1_RESPONSE | INFO1_ACCESS);
+    REG16(SD_INFO2) = (u16)~(INFO2_ERRORS | INFO2_READ | INFO2_WRITE);
+    sdhi_ccs = c->ccs;
+    sdhi_rca = c->rca;
+    sdhi_clock = sdhi_fast_clock;
+    REG16(SD_SIZE) = 512;
+    sdhi_slot = c->slot;
 }
 
 int sdhi_read(u32 sector, void *buf)
